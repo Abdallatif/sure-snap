@@ -51,6 +51,7 @@ const PING_TIMEOUT = 5_000
 
 onlineManager.setEventListener((setOnline) => {
   let backendReachable = true
+  let latestPingId = 0
   let intervalId: ReturnType<typeof setInterval> | undefined
 
   function update() {
@@ -67,23 +68,28 @@ onlineManager.setEventListener((setOnline) => {
   }
 
   async function ping() {
+    const pingId = ++latestPingId
     const config = getApiConfig()
     if (!config) {
       update()
       return
     }
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), PING_TIMEOUT)
+    let reachable = false
     try {
-      const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), PING_TIMEOUT)
       const response = await fetch(
         `${config.backendUrl.replace(/\/+$/, '')}/api/v1/accounts?per_page=1`,
         { headers: { 'X-Api-Key': config.apiToken }, signal: controller.signal },
       )
-      clearTimeout(timeout)
-      backendReachable = ![502, 503, 504].includes(response.status)
+      reachable = ![502, 503, 504].includes(response.status)
     } catch {
-      backendReachable = false
+      // A transport failure leaves Sure unreachable.
+    } finally {
+      clearTimeout(timeout)
     }
+    if (pingId !== latestPingId) return
+    backendReachable = reachable
     update()
   }
 

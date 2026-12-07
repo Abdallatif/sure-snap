@@ -6,6 +6,7 @@
  * Submit Coffee offline, then receive HTTP 503 from Sure // → Coffee stays queued
  * Reconnect with Coffee and Lunch queued, both writes accepted // → Coffee, then Lunch
  * Ping Sure again after both writes succeed // → no further writes
+ * Start a new ping while an earlier one waits // → only the new ping can update reachability
  *
  * An outage can produce a response from a gateway while Sure is unavailable.
  * The queue waits for recovery and drains in submission order when Sure accepts
@@ -22,14 +23,19 @@
  * successful pings. README.md, Submit, promises automatic sync on reconnect.
  * .claude/prd.md, Offline-First Sync, specifies “submission order.”
  *
+ * For every pair of overlapping pings, only the most recently started ping
+ * can update reachability and release queued captures. This policy is the
+ * recommendation adopted by Abdallatif Sulaiman (GitHub Abdallatif) on
+ * 2026-12-07. Reachability stays as it was while the latest ping is pending.
+ *
  * The model reads the submitted captures only. The driver queues them
  * before or after the outage and observes paused mutations and POSTs.
  * On recovery, a slow first response lets the driver distinguish serial
  * success from simultaneous requests that happen to start in order.
  *
- * Health checks in these histories finish before the next starts. Policies
- * for overlapping pings and other HTTP errors, retries after a failed POST,
- * durable storage across reloads, and suggestions have separate contracts.
+ * The overlapping histories keep the browser visible and the Sure settings
+ * fixed. Other HTTP errors, retries after a failed POST, durable storage
+ * across reloads, and suggestions have separate contracts.
  */
 import { differs, oracleProperty, pass, violation } from '@tanstack/oracles'
 import type { Observation } from '@tanstack/oracles'
@@ -45,6 +51,8 @@ vi.mock('idb-keyval', () => ({
 
 const outageResults = ['offline', 'network failure', 502, 503, 504] as const
 type Outage = typeof outageResults[number]
+type PingResult = 200 | Exclude<Outage, 'offline'>
+type FinishPing = (result: PingResult) => Promise<void>
 const sureOrigins = ['', 'https://sure.test', 'https://sure.test///'] as const
 type SureOrigin = typeof sureOrigins[number]
 const captureAmounts = fc.array(fc.integer({ min: 1, max: 100_000 }), { minLength: 1, maxLength: 5 })
@@ -82,19 +90,22 @@ async function withQueue(
   run: (browser: {
     submit: () => Promise<void>
     disconnect: () => Promise<void>
-    ping: (result: 200 | Exclude<Outage, 'offline'>) => Promise<void>
+    ping: FinishPing
+    startPing: () => FinishPing
+    reachability: () => { status: string; sending: boolean }
     settleDeliveries: () => Promise<void>
     snapshot: () => unknown
   }) => Promise<void>,
 ) {
   vi.useFakeTimers({ now: new Date('2026-12-07T10:00:00Z') })
   vi.resetModules()
-  const browser = { online: false, health: 200 as number | 'network failure' }
+  let online = false
+  const pendingPings: Array<(result: PingResult) => void> = []
   const posts: Array<{ name: string; amount: number }> = []
   const outcomes: Array<{ status: string; name?: string; error?: string }> = []
   const originalOnline = Object.getOwnPropertyDescriptor(navigator, 'onLine')
   const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
-  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => browser.online })
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online })
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
   localStorage.setItem('suresnap-settings', JSON.stringify({ backendUrl: sureOrigin, apiToken: 'token' }))
   const api = sureOrigin === '' ? '/api/v1' : 'https://sure.test/api/v1'
@@ -112,14 +123,18 @@ async function withQueue(
       }
       return Response.json({ name: transaction.name }, { status: 201 })
     }
-    if (!input.startsWith(`${api}/accounts?`) || browser.health === 'network failure') {
-      throw new TypeError('fetch failed')
-    }
-    return new Response('{}', { status: browser.health })
+    if (!input.startsWith(`${api}/accounts?`)) throw new TypeError('fetch failed')
+    return new Promise<Response>((resolve, reject) => {
+      pendingPings.push((result) => {
+        if (result === 'network failure') reject(new TypeError('fetch failed'))
+        else resolve(new Response('{}', { status: result }))
+      })
+    })
   })
 
   try {
     const { queryClient } = await import('../lib/queryClient')
+    const { connectionStatus } = await import('../lib/onlineManager')
     queryClient.mount()
     try {
       window.dispatchEvent(new Event('offline'))
@@ -140,16 +155,21 @@ async function withQueue(
         await settle()
       }
       const disconnect = async () => {
-        browser.online = false
+        online = false
         window.dispatchEvent(new Event('offline'))
         await settle()
       }
-      const ping = async (result: 200 | Exclude<Outage, 'offline'>) => {
-        browser.online = true
-        browser.health = result
+      const startPing = (): FinishPing => {
+        const index = pendingPings.length
+        online = true
         window.dispatchEvent(new Event('online'))
-        await settle()
+        return async (result) => {
+          pendingPings[index]?.(result)
+          await settle()
+        }
       }
+      const ping: FinishPing = (result) => startPing()(result)
+      const reachability = () => ({ status: connectionStatus.get(), sending: posts.length > 0 })
       const snapshot = () => ({
         posts: [...posts],
         paused: mutations.map(({ state }) => state.isPaused),
@@ -158,7 +178,7 @@ async function withQueue(
 
       await settle()
       const settleDeliveries = () => vi.advanceTimersByTimeAsync(4 + amounts.length)
-      await run({ submit, disconnect, ping, snapshot, settleDeliveries })
+      await run({ submit, disconnect, ping, startPing, reachability, snapshot, settleDeliveries })
     } finally {
       queryClient.unmount()
       queryClient.clear()
@@ -331,4 +351,98 @@ oracleProperty({
       }),
     },
   ],
+})
+
+const pingResults = [200, 'network failure', 502, 503, 504] as const
+const overlappingHistories = fc.record({
+  amounts: captureAmounts,
+  sureOrigin: fc.constantFrom(...sureOrigins),
+  olderResult: fc.constantFrom(...pingResults),
+  newestResult: fc.constantFrom(...pingResults),
+  olderFinishesFirst: fc.boolean(),
+})
+type OverlapHistory = fc.ArbitraryValue<typeof overlappingHistories>
+
+const freshnessLaw = 'only the newest ping can change reachability'
+const firstCompletion = 'after first ping finishes'
+const bothComplete = 'after both pings finish'
+
+oracleProperty({
+  id: 'offline-sync: newest ping decides',
+  owns: ['src/lib/onlineManager.ts#ping', 'src/lib/onlineManager.ts#manage'],
+  law: {
+    statement: 'For every pair of overlapping pings, only the most recently started ping can update reachability and release queued captures.',
+    authority: 'Decision by Abdallatif Sulaiman (GitHub Abdallatif), 2026-12-07, adopting the newest-started ping as authoritative.',
+    limits: 'Two pings overlap in a visible tab with fixed Sure settings. Recovery and gateway or transport failures use the same fixtures as the sequential cases.',
+  },
+  histories: {
+    arbitrary: overlappingHistories,
+    runs: 25,
+    fixedSeeds: [1207],
+    states: ['stale success after failure', 'stale failure after success', 'older result while latest waits'],
+    constructed: [
+      {
+        name: 'older success completes after newest failure',
+        enters: ['stale success after failure'],
+        build: (base: OverlapHistory): OverlapHistory => ({
+          ...base, olderResult: 200, newestResult: 503, olderFinishesFirst: false,
+        }),
+      },
+      {
+        name: 'older failure completes after newest success',
+        enters: ['stale failure after success'],
+        build: (base: OverlapHistory): OverlapHistory => ({
+          ...base, olderResult: 'network failure', newestResult: 200, olderFinishesFirst: false,
+        }),
+      },
+      {
+        name: 'older success completes while newest waits',
+        enters: ['older result while latest waits'],
+        build: (base: OverlapHistory): OverlapHistory => ({
+          ...base, olderResult: 200, newestResult: 503, olderFinishesFirst: true,
+        }),
+      },
+    ],
+  },
+  // The newest response alone decides whether a paused capture can start.
+  // Before that response, the last known state comes from the offline event.
+  model: ({ newestResult, olderFinishesFirst }) => {
+    const newest = newestResult === 200
+      ? { status: 'online', sending: true }
+      : { status: 'server-unreachable', sending: false }
+    return {
+      [firstCompletion]: olderFinishesFirst ? { status: 'offline', sending: false } : newest,
+      [bothComplete]: newest,
+    }
+  },
+  driver: async ({ amounts, sureOrigin, olderResult, newestResult, olderFinishesFirst }, observe) => {
+    await withQueue(amounts, sureOrigin, async ({ submit, startPing, reachability, ping, settleDeliveries }) => {
+      await submit()
+      const older = startPing()
+      const newest = startPing()
+      if (olderFinishesFirst) {
+        observe('reach', 'older result while latest waits')
+        await older(olderResult)
+      } else {
+        if (olderResult === 200 && newestResult !== 200) observe('reach', 'stale success after failure')
+        if (olderResult !== 200 && newestResult === 200) observe('reach', 'stale failure after success')
+        await newest(newestResult)
+      }
+      observe(firstCompletion, reachability())
+      if (olderFinishesFirst) await newest(newestResult)
+      else await older(olderResult)
+      observe(bothComplete, reachability())
+      await ping(200)
+      await settleDeliveries()
+    })
+  },
+  check: (_history, observations, expected) => checkCheckpoints(observations, expected, freshnessLaw),
+  calibrations: [{
+    name: 'stale success cannot reopen a failed connection',
+    law: freshnessLaw,
+    history: { constructed: 'older success completes after newest failure' },
+    corrupt: (trace) => trace.map((entry) => entry.checkpoint === bothComplete
+      ? { ...entry, value: { status: 'online', sending: true } }
+      : entry),
+  }],
 })
