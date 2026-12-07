@@ -1,11 +1,18 @@
-import { QueryClient } from '@tanstack/react-query'
+import { dehydrate, QueryClient } from '@tanstack/react-query'
+import type { DehydrateOptions } from '@tanstack/react-query'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
-import { get, set, del } from 'idb-keyval'
+import type { PersistedClient } from '@tanstack/react-query-persist-client'
+import { get, set, del, update } from 'idb-keyval'
 import { createTransaction, ApiRequestError } from '@/api/client'
 import { getApiConfig } from './onlineManager'
 import { addEntry, addAttempt, updateAttempt } from './transactionHistory'
 import type { TransactionAttempt, TransactionHistoryEntry } from './transactionHistory'
-import type { CreateTransactionInput } from '@/types'
+import type { CreateTransactionInput, Transaction } from '@/types'
+
+type QueuedCapture = CreateTransactionInput & { _historyId?: string }
+
+// Keep the response if a local write needs retrying after Sure accepted a POST.
+const acceptedCaptures = new WeakMap<QueuedCapture, { result: Transaction; attemptId: string }>()
 
 // --- Query Client ---
 
@@ -25,10 +32,29 @@ export const queryClient = new QueryClient({
 
 // --- IndexedDB Persister ---
 
+const PERSISTED_CLIENT_KEY = 'REACT_QUERY_OFFLINE_CACHE'
+
+export const dehydrateOptions: DehydrateOptions = {
+  shouldDehydrateMutation: ({ state }) =>
+    (state.isPaused || state.status === 'pending') && !acceptedCaptures.has(state.variables as QueuedCapture),
+}
+
+function withCurrentMutations(value: string) {
+  const saved: PersistedClient = JSON.parse(value)
+  // The throttled write may have captured an older queue. Read mutations
+  // at write time so it cannot restore a capture that just succeeded.
+  saved.clientState.mutations = dehydrate(queryClient, {
+    ...dehydrateOptions,
+    shouldDehydrateQuery: () => false,
+  }).mutations
+  return JSON.stringify(saved)
+}
+
 export const persister = createAsyncStoragePersister({
+  key: PERSISTED_CLIENT_KEY,
   storage: {
     getItem: (key) => get(key),
-    setItem: (key, value) => set(key, value),
+    setItem: (key, value) => set(key, withCurrentMutations(value)),
     removeItem: (key) => del(key),
   },
   throttleTime: 1000,
@@ -41,50 +67,60 @@ export const persister = createAsyncStoragePersister({
 // the useMutation hook.
 
 queryClient.setMutationDefaults(['transactions', 'create'], {
-  mutationFn: async (input: CreateTransactionInput) => {
-    const config = getApiConfig()
-    if (!config) throw new Error('API not configured')
+  mutationFn: async (input: QueuedCapture) => {
+    const { _historyId, ...transaction } = input
+    let accepted = acceptedCaptures.get(input)
+    if (!accepted) {
+      const config = getApiConfig()
+      if (!config) throw new Error('API not configured')
 
-    const txId = (input as CreateTransactionInput & { _historyId?: string })._historyId
-      ?? `tx-${Date.now()}`
-    const attemptId = `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      const attemptId = `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      const attempt: TransactionAttempt = {
+        id: attemptId,
+        timestamp: Date.now(),
+        status: 'pending',
+        requestBody: { transaction },
+      }
+      if (_historyId) await addAttempt(_historyId, attempt)
 
-    const attempt: TransactionAttempt = {
-      id: attemptId,
-      timestamp: Date.now(),
-      status: 'pending',
-      requestBody: { transaction: input },
+      let result: Transaction
+      try {
+        result = await createTransaction(config, transaction)
+      } catch (err) {
+        if (_historyId) {
+          await updateAttempt(_historyId, attemptId, {
+            status: 'error',
+            responseStatus: err instanceof ApiRequestError ? err.status : undefined,
+            responseBody: err instanceof ApiRequestError ? err.body : undefined,
+            errorMessage: err instanceof Error ? err.message : 'Unknown error',
+          })
+        }
+        throw err
+      }
+      accepted = { result, attemptId }
+      acceptedCaptures.set(input, accepted)
     }
 
-    await addAttempt(txId, attempt)
-
-    try {
-      const result = await createTransaction(config, input)
-      await updateAttempt(txId, attemptId, {
+    // Commit the removal before the app reports success, independently of
+    // the next scheduled query-cache save.
+    await update<string | undefined>(PERSISTED_CLIENT_KEY, (saved) =>
+      saved === undefined ? undefined : withCurrentMutations(saved),
+    )
+    if (_historyId) {
+      await updateAttempt(_historyId, accepted.attemptId, {
         status: 'success',
         responseStatus: 200,
-        responseBody: result,
+        responseBody: accepted.result,
       })
-      return result
-    } catch (err) {
-      const status = err instanceof ApiRequestError ? err.status : undefined
-      const errorMessage = err instanceof Error ? err.message : 'Unknown error'
-      const responseBody = err instanceof ApiRequestError ? err.body : undefined
-      await updateAttempt(txId, attemptId, {
-        status: 'error',
-        responseStatus: status,
-        responseBody,
-        errorMessage,
-      })
-      throw err
     }
+    return accepted.result
   },
   scope: { id: 'create-transaction' },
   retry: 3,
 
-  onMutate: async (input: CreateTransactionInput) => {
+  onMutate: async (input: QueuedCapture) => {
     const historyId = `tx-${Date.now()}`
-    ;(input as CreateTransactionInput & { _historyId?: string })._historyId = historyId
+    input._historyId = historyId
 
     const entry: TransactionHistoryEntry = {
       transactionId: historyId,

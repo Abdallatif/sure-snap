@@ -36,6 +36,7 @@ vi.mock('idb-keyval', () => ({
   get: async () => undefined,
   set: async () => {},
   del: async () => {},
+  update: async () => {},
 }))
 
 const captureKey = ['transactions', 'create']

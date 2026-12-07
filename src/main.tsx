@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
-import { queryClient, persister } from './lib/queryClient'
+import { queryClient, persister, dehydrateOptions } from './lib/queryClient'
 import { ThemeProvider } from './components/theme-provider'
 import { SettingsProvider } from './context/SettingsContext'
 import './i18n'
@@ -20,10 +20,7 @@ createRoot(document.getElementById('root')!).render(
         persistOptions={{
           persister,
           maxAge: 7 * 24 * 60 * 60 * 1000,
-          dehydrateOptions: {
-            shouldDehydrateMutation: (mutation) =>
-              mutation.state.isPaused || mutation.state.status === 'pending',
-          },
+          dehydrateOptions,
         }}
         onSuccess={() => {
           // Resume all pending mutations after persistence restore.

@@ -47,6 +47,7 @@ vi.mock('idb-keyval', () => ({
   get: async () => undefined,
   set: async () => {},
   del: async () => {},
+  update: async () => {},
 }))
 
 const outageResults = ['offline', 'network failure', 502, 503, 504] as const
@@ -62,7 +63,7 @@ const outageHistories = fc.record({
   previouslyOnline: fc.boolean(),
   sureOrigin: fc.constantFrom(...sureOrigins),
 })
-type OutageHistory = fc.ArbitraryValue<typeof outageHistories>
+type OutageHistory = ReturnType<typeof outageHistories.generate>['value']
 const recoveryHistories = fc.record({
   amounts: captureAmounts,
   repeatPings: fc.integer({ min: 1, max: 4 }),
@@ -177,7 +178,7 @@ async function withQueue(
       })
 
       await settle()
-      const settleDeliveries = () => vi.advanceTimersByTimeAsync(4 + amounts.length)
+      const settleDeliveries = async () => { await vi.advanceTimersByTimeAsync(4 + amounts.length) }
       await run({ submit, disconnect, ping, startPing, reachability, snapshot, settleDeliveries })
     } finally {
       queryClient.unmount()
@@ -361,7 +362,7 @@ const overlappingHistories = fc.record({
   newestResult: fc.constantFrom(...pingResults),
   olderFinishesFirst: fc.boolean(),
 })
-type OverlapHistory = fc.ArbitraryValue<typeof overlappingHistories>
+type OverlapHistory = ReturnType<typeof overlappingHistories.generate>['value']
 
 const freshnessLaw = 'only the newest ping can change reachability'
 const firstCompletion = 'after first ping finishes'
