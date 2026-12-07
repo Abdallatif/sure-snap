@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
 import { sileo } from 'sileo'
@@ -47,11 +47,9 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
     )
   }, [categories, transactions, sortCategoriesByUsage])
 
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
-    lastUsedAccountId,
-  )
+  const [accountId, setSelectedAccountId] = useState(lastUsedAccountId)
   const [amount, setAmount] = useState('')
-  const [selectedCurrency, setSelectedCurrency] = useState('')
+  const [currencyOverride, setCurrencyOverride] = useState<{ value: string; accountCurrency?: string } | null>(null)
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
     null,
   )
@@ -62,23 +60,14 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
   const [suggestionPicked, setSuggestionPicked] = useState(false)
   const [accountClickedByUser, setAccountClickedByUser] = useState(false)
 
-  // Pre-select lastUsedAccountId when accounts load
-  useEffect(() => {
-    if (!selectedAccountId && lastUsedAccountId && accounts.length > 0) {
-      const exists = accounts.some(
-        (a) => a.id === lastUsedAccountId && enabledAccountIds.includes(a.id),
-      )
-      if (exists) setSelectedAccountId(lastUsedAccountId)
-    }
-  }, [accounts, lastUsedAccountId, enabledAccountIds, selectedAccountId])
-
-  // Update currency when account changes
+  const selectedAccountId = accountId ?? accounts.find(
+    (account) => account.id === lastUsedAccountId && enabledAccountIds.includes(account.id),
+  )?.id ?? null
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId)
-  useEffect(() => {
-    if (selectedAccount) {
-      setSelectedCurrency(selectedAccount.currency)
-    }
-  }, [selectedAccount])
+  const accountCurrency = selectedAccount?.currency
+  const selectedCurrency = currencyOverride && currencyOverride.accountCurrency === accountCurrency
+    ? currencyOverride.value
+    : accountCurrency ?? ''
 
   const canSubmit =
     selectedAccountId !== null &&
@@ -125,7 +114,7 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
     }
 
     if (!selectedCurrency && transaction.currency) {
-      setSelectedCurrency(transaction.currency)
+      setCurrencyOverride({ value: transaction.currency, accountCurrency })
     }
 
     if (selectedTagIds.length === 0 && transaction.tags.length > 0) {
@@ -184,6 +173,7 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
           enabledAccountIds={enabledAccountIds}
           selectedAccountId={selectedAccountId}
           onSelect={(id) => {
+            if (id !== selectedAccountId) setCurrencyOverride(null)
             setSelectedAccountId(id)
             setAccountClickedByUser(true)
           }}
@@ -195,7 +185,7 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
         currency={selectedCurrency}
         currencies={currencies}
         onChangeAmount={setAmount}
-        onChangeCurrency={setSelectedCurrency}
+        onChangeCurrency={(value) => setCurrencyOverride({ value, accountCurrency })}
       />
 
       <div className="flex flex-col gap-2">

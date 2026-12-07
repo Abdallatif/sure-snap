@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sileo } from 'sileo'
 import { CaptureForm } from '../components/capture/CaptureForm'
-import { createWrapper, seedSettings } from './helpers'
+import { createWrapper } from './helpers'
 import type { AccountDetail, CategoryDetail, Transaction, TagDetail } from '../types'
 
 vi.mock('sileo', () => ({
@@ -208,6 +208,23 @@ describe('CaptureForm', () => {
     expect(mockMutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ currency: 'EUR' }),
     )
+  })
+
+  it('keeps a manual currency until a different account is picked', async () => {
+    const user = userEvent.setup()
+    render(<CaptureForm onToggleTransfer={() => {}} />, {
+      wrapper: createWrapper({
+        settings: { ...defaultSettings, lastUsedAccountId: 'a1', currencies: ['USD', 'EUR', 'ILS'] },
+      }),
+    })
+
+    const shekels = screen.getByRole('radio', { name: 'ILS' })
+    await user.click(shekels)
+    await user.click(screen.getByText('Cash'))
+    expect(shekels).toHaveAttribute('aria-checked', 'true')
+
+    await user.click(screen.getByText('Bank'))
+    expect(screen.getByRole('radio', { name: 'EUR' })).toHaveAttribute('aria-checked', 'true')
   })
 
   // F9-AC7: tag picker hidden when showTags is false
