@@ -6,6 +6,7 @@ import { useSettings } from '@/context/SettingsContext'
 import { useAccounts } from '@/hooks/useAccounts'
 import { useCategories } from '@/hooks/useCategories'
 import { useTransactions } from '@/hooks/useTransactions'
+import { useTransactionSuggestions } from '@/hooks/useTransactionSuggestions'
 import { useCreateTransaction } from '@/hooks/useCreateTransaction'
 import { useTags } from '@/hooks/useTags'
 import { AccountsHeader } from './AccountsHeader'
@@ -31,6 +32,7 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
   const { data: transactions = [] } = useTransactions()
   const { data: tags = [] } = useTags()
   const createTransaction = useCreateTransaction()
+  const suggestionTransactions = useTransactionSuggestions(transactions, categories)
 
   const sortedCategories = useMemo(() => {
     if (!sortCategoriesByUsage || transactions.length === 0) return categories
@@ -226,7 +228,7 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
         <DescriptionInput value={description} onChange={(v) => { setDescription(v); setSuggestionPicked(false) }} />
         {!suggestionPicked && (
           <SuggestionChips
-            transactions={transactions}
+            transactions={suggestionTransactions}
             accountId={accountClickedByUser ? selectedAccountId : null}
             categoryId={selectedCategoryId}
             description={description}

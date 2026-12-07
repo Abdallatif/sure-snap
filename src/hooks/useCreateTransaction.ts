@@ -1,12 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import type { CreateTransactionInput, Transaction, TransactionCollection } from '@/types'
+import type { CreateTransactionInput, Transaction } from '@/types'
 
 export function useCreateTransaction() {
   return useMutation<
     Transaction,
     Error,
-    CreateTransactionInput,
-    { previous: TransactionCollection | undefined }
+    CreateTransactionInput
   >({
     mutationKey: ['transactions', 'create'],
   })

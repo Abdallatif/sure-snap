@@ -1,15 +1,15 @@
 import { useMemo } from 'react'
 import { Button } from '../ui/button'
-import type { Transaction } from '@/types'
+import type { SuggestionTransaction } from '@/hooks/useTransactionSuggestions'
 
 export interface Suggestion {
   name: string
   /** Most recent transaction with this name (for auto-filling fields) */
-  transaction: Transaction
+  transaction: SuggestionTransaction
 }
 
 interface SuggestionChipsProps {
-  transactions: Transaction[]
+  transactions: SuggestionTransaction[]
   accountId: string | null
   categoryId: string | null
   description: string
@@ -46,7 +46,7 @@ export function SuggestionChips({
     // Group by name, track weighted frequency and most recent transaction.
     // Transactions sharing a tag with the selected tags get weight 2, others 1.
     const tagSet = new Set(tagIds)
-    const groups = new Map<string, { count: number; transaction: Transaction }>()
+    const groups = new Map<string, { count: number; transaction: SuggestionTransaction }>()
     for (const tx of filtered) {
       if (!tx.name) continue
       const weight = tagSet.size > 0 && tx.tags.some((t) => tagSet.has(t.id)) ? 2 : 1
