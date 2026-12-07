@@ -15,7 +15,7 @@ export interface TransactionAttempt {
 }
 
 export interface TransactionHistoryEntry {
-  /** Stable ID to group attempts (mutation submittedAt timestamp or input hash) */
+  /** Stable ID to group attempts for one capture */
   transactionId: string
   /** Human-readable label (description / category name) */
   label: string
@@ -35,7 +35,8 @@ let _cache: TransactionHistoryEntry[] | null = null
 export async function getHistory(): Promise<TransactionHistoryEntry[]> {
   if (_cache) return _cache
   const data = await get<TransactionHistoryEntry[]>(STORAGE_KEY)
-  _cache = data ?? []
+  // Concurrent first reads must add entries to the same array.
+  _cache ??= data ?? []
   return _cache
 }
 

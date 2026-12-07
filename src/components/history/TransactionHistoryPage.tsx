@@ -100,7 +100,7 @@ function AttemptDetail({ attempt, index }: { attempt: TransactionAttempt; index:
     const body = attempt.requestBody as { transaction?: CreateTransactionInput }
     const input = body?.transaction
     if (!input) return
-    createTransaction.mutate(input)
+    createTransaction.mutate({ ...input })
     sileo.show({ title: t('history.resent') })
   }
 

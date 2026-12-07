@@ -119,7 +119,7 @@ queryClient.setMutationDefaults(['transactions', 'create'], {
   retry: 3,
 
   onMutate: async (input: QueuedCapture) => {
-    const historyId = `tx-${Date.now()}`
+    const historyId = `tx-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`
     input._historyId = historyId
 
     const entry: TransactionHistoryEntry = {

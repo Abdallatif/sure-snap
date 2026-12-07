@@ -8,6 +8,7 @@
  * Reconnect when Sure accepts both writes                  // Coffee, Lunch
  * Reopen immediately after sync reports success             // no further writes
  * Reopen with the first health check still pending          // no writes until Sure is reachable
+ * Capture Coffee and Lunch in the same clock tick           // two separate history cards
  * Sure accepts Coffee after two failures                  // one card, three attempts, success
  * Sure rejects all four attempts for Coffee                // one card, four attempts, failure
  * ```
@@ -31,8 +32,8 @@
  * driver observes the real header, POSTs and Transaction History cards. Its
  * storage substitute clones values across page sessions. A cold start with a
  * browser connection waits for a successful health check before sending saved
- * captures. The duplicate check starts after the successful response has
- * been recorded.
+ * captures. Simultaneous captures each keep their own history card. The
+ * duplicate check starts after the successful response has been recorded.
  * A request whose response never reached the app has an unknown outcome.
  */
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query'
@@ -88,6 +89,7 @@ const historyPage = 'transaction history after sync'
 const checking = 'waiting for the first health check'
 const unreachable = 'after the failed health check'
 const startupLaw = 'restored captures wait for Sure on cold startup'
+const distinctLaw = 'same-tick captures have separate history cards'
 
 function capture(amount: number, index: number): CreateTransactionInput {
   return {
@@ -132,7 +134,7 @@ function historyStatus(element: Element) {
 async function withApp(failures: number, run: (app: {
   start: (online: boolean, delayHealthCheck?: boolean) => Promise<void>
   close: () => Promise<void>
-  submit: (input: CreateTransactionInput) => Promise<void>
+  submit: (...inputs: CreateTransactionInput[]) => Promise<void>
   reconnect: () => Promise<void>
   finishHealthCheck: (status: number) => Promise<void>
   snapshot: () => unknown
@@ -206,10 +208,10 @@ async function withApp(failures: number, run: (app: {
     captureView = renderHook(() => useCreateTransaction().mutate, { wrapper: providers(queryClient) })
   }
 
-  async function submit(input: CreateTransactionInput) {
+  async function submit(...inputs: CreateTransactionInput[]) {
     if (!captureView) throw new Error('The capture form requires an open app session')
     const mutate = captureView.result.current
-    await act(async () => { mutate(input) })
+    await act(async () => { for (const input of inputs) mutate(input) })
     await advance()
   }
 
@@ -400,6 +402,49 @@ oracleProperty({
     law: startupLaw,
     corrupt: (trace, { amounts }) => trace.map((entry) => entry.checkpoint === checking
       ? { ...entry, value: { pending: amounts.length, writes: [posted(capture(amounts[0], 0))] } }
+      : entry),
+  }],
+})
+
+oracleProperty({
+  id: 'capture recovery: keep same-tick captures separate',
+  owns: ['src/lib/queryClient.ts#onMutate', 'src/lib/transactionHistory.ts#addEntry'],
+  law: {
+    statement: 'For every burst of offline captures submitted in one clock tick, each has its own history card with the attempts for that individual capture.',
+    authority: 'TransactionHistoryEntry.attempts. Decision by Abdallatif Sulaiman (GitHub Abdallatif), 2026-12-07, treating coincident submissions as separate captures.',
+    limits: 'A burst contains at least two distinct captures and every POST succeeds.',
+  },
+  histories: {
+    arbitrary: fc.array(fc.integer({ min: 1, max: 10_000 }), { minLength: 2, maxLength: 5 }),
+    runs: 8,
+    fixedSeeds: [1207],
+    states: ['multiple captures at the same timestamp'],
+    constructed: [{
+      name: 'two offline submissions without advancing the clock',
+      enters: ['multiple captures at the same timestamp'],
+      build: () => [7, 11],
+    }],
+  },
+  model: (amounts) => ({
+    [historyPage]: amounts.map(capture).map(successfulHistoryCard),
+  }),
+  driver: async (amounts, observe) => {
+    await withApp(0, async (app) => {
+      await app.start(false)
+      await app.submit(...amounts.map(capture))
+      observe('reach', 'multiple captures at the same timestamp')
+      await app.reconnect()
+      await advance(2000)
+      observe(historyPage, await app.readHistory())
+    })
+  },
+  check: (_history, observations, expected) => compare(observations, expected, distinctLaw),
+  calibrations: [{
+    name: 'collapsing the history into one card is rejected',
+    history: { constructed: 'two offline submissions without advancing the clock' },
+    law: distinctLaw,
+    corrupt: (trace) => trace.map((entry) => entry.checkpoint === historyPage
+      ? { ...entry, value: [{ name: 'Capture 1', count: 2, status: 'success', attempts: ['success', 'success'] }] }
       : entry),
   }],
 })
