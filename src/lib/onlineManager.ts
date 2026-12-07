@@ -75,12 +75,12 @@ onlineManager.setEventListener((setOnline) => {
     try {
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), PING_TIMEOUT)
-      await fetch(
+      const response = await fetch(
         `${config.backendUrl.replace(/\/+$/, '')}/api/v1/accounts?per_page=1`,
         { headers: { 'X-Api-Key': config.apiToken }, signal: controller.signal },
       )
       clearTimeout(timeout)
-      backendReachable = true
+      backendReachable = ![502, 503, 504].includes(response.status)
     } catch {
       backendReachable = false
     }
