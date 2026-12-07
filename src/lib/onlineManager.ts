@@ -50,7 +50,7 @@ const PING_INTERVAL = 30_000
 const PING_TIMEOUT = 5_000
 
 onlineManager.setEventListener((setOnline) => {
-  let backendReachable = true
+  let backendReachable: boolean | undefined
   let latestPingId = 0
   let intervalId: ReturnType<typeof setInterval> | undefined
 
@@ -58,9 +58,9 @@ onlineManager.setEventListener((setOnline) => {
     if (!navigator.onLine) {
       setOnline(false)
       setStatus('offline')
-    } else if (getApiConfig() && !backendReachable) {
+    } else if (getApiConfig() && backendReachable !== true) {
       setOnline(false)
-      setStatus('server-unreachable')
+      if (backendReachable === false) setStatus('server-unreachable')
     } else {
       setOnline(true)
       setStatus('online')
@@ -103,6 +103,9 @@ onlineManager.setEventListener((setOnline) => {
     }
   }
 
+  // Restored mutations may resume as soon as the first ping is in flight.
+  // Keep them paused until this listener has a reachability result.
+  update()
   window.addEventListener('online', manage)
   window.addEventListener('offline', manage)
   document.addEventListener('visibilitychange', manage)

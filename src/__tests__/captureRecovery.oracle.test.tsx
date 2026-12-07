@@ -7,6 +7,7 @@
  * Capture Coffee and Lunch offline, close and reopen offline // two pending
  * Reconnect when Sure accepts both writes                  // Coffee, Lunch
  * Reopen immediately after sync reports success             // no further writes
+ * Reopen with the first health check still pending          // no writes until Sure is reachable
  * Sure accepts Coffee after two failures                  // one card, three attempts, success
  * Sure rejects all four attempts for Coffee                // one card, four attempts, failure
  * ```
@@ -28,8 +29,10 @@
  *
  * The model reads submitted captures and the server's planned outcomes. The
  * driver observes the real header, POSTs and Transaction History cards. Its
- * storage substitute clones values across page sessions. The duplicate check
- * starts after the successful response has been recorded.
+ * storage substitute clones values across page sessions. A cold start with a
+ * browser connection waits for a successful health check before sending saved
+ * captures. The duplicate check starts after the successful response has
+ * been recorded.
  * A request whose response never reached the app has an unknown outcome.
  */
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query'
@@ -82,6 +85,9 @@ const restored = 'reopened offline'
 const delivered = 'reconnected'
 const settled = 'reopened after sync'
 const historyPage = 'transaction history after sync'
+const checking = 'waiting for the first health check'
+const unreachable = 'after the failed health check'
+const startupLaw = 'restored captures wait for Sure on cold startup'
 
 function capture(amount: number, index: number): CreateTransactionInput {
   return {
@@ -124,10 +130,11 @@ function historyStatus(element: Element) {
 // Every boot imports a new query client and mounts the real startup. Only
 // storage and the fake Sure server are shared across sessions.
 async function withApp(failures: number, run: (app: {
-  start: (online: boolean) => Promise<void>
+  start: (online: boolean, delayHealthCheck?: boolean) => Promise<void>
   close: () => Promise<void>
   submit: (input: CreateTransactionInput) => Promise<void>
   reconnect: () => Promise<void>
+  finishHealthCheck: (status: number) => Promise<void>
   snapshot: () => unknown
   readHistory: () => Promise<unknown>
 }) => Promise<void>) {
@@ -141,6 +148,9 @@ async function withApp(failures: number, run: (app: {
   document.body.append(mount)
   let client: QueryClient | undefined
   let captureView: { unmount: () => void; result: { current: (input: CreateTransactionInput) => void } } | undefined
+  let healthStatus = 200
+  let delayHealthCheck = false
+  let resolveHealthCheck: ((response: Response) => void) | undefined
 
   vi.stubGlobal('fetch', async (url: string, options?: RequestInit) => {
     const endpoint = new URL(url)
@@ -148,11 +158,18 @@ async function withApp(failures: number, run: (app: {
       const { transaction }: { transaction: CreateTransactionInput } = JSON.parse(String(options.body))
       writes.push(posted(transaction))
       if (!navigator.onLine) throw new TypeError('Network unavailable')
+      if (delayHealthCheck || healthStatus !== 200) return Response.json({}, { status: 503 })
       return writes.length <= failures
         ? Response.json({ error: 'Try again' }, { status: 500 })
         : Response.json({ id: `saved-${writes.length}`, ...transaction }, { status: 201 })
     }
-    if (endpoint.pathname === '/api/v1/accounts') return Response.json({ accounts: [] })
+    if (endpoint.pathname === '/api/v1/accounts') {
+      if (endpoint.search === '?per_page=1') {
+        if (delayHealthCheck) return new Promise<Response>((resolve) => { resolveHealthCheck = resolve })
+        return Response.json({ accounts: [] }, { status: healthStatus })
+      }
+      return Response.json({ accounts: [] })
+    }
     if (endpoint.pathname === '/api/v1/transactions') {
       return Response.json({ transactions: [], pagination: { total_pages: 1 } })
     }
@@ -176,8 +193,9 @@ async function withApp(failures: number, run: (app: {
     vi.clearAllTimers()
   }
 
-  async function start(online: boolean) {
+  async function start(online: boolean, holdHealthCheck = false) {
     vi.resetModules()
+    delayHealthCheck = holdHealthCheck
     connection.mockReturnValue(online)
     onlineManager.setOnline(true)
     const { queryClient } = await import('../lib/queryClient')
@@ -196,8 +214,18 @@ async function withApp(failures: number, run: (app: {
   }
 
   async function reconnect() {
+    healthStatus = 200
     connection.mockReturnValue(true)
     await act(async () => { window.dispatchEvent(new Event('online')) })
+    await advance()
+  }
+
+  async function finishHealthCheck(status: number) {
+    if (!resolveHealthCheck) throw new Error('No health check is waiting for a response')
+    healthStatus = status
+    delayHealthCheck = false
+    resolveHealthCheck(Response.json({ accounts: [] }, { status }))
+    resolveHealthCheck = undefined
     await advance()
   }
 
@@ -228,7 +256,7 @@ async function withApp(failures: number, run: (app: {
   }
 
   try {
-    await run({ start, close, submit, reconnect, snapshot, readHistory })
+    await run({ start, close, submit, reconnect, finishHealthCheck, snapshot, readHistory })
   } finally {
     await close()
     disk.clear()
@@ -324,6 +352,56 @@ oracleProperty({
       }),
     },
   ],
+})
+
+oracleProperty({
+  id: 'capture recovery: respect the first Sure health check',
+  owns: ['src/lib/onlineManager.ts#manage', 'src/lib/onlineManager.ts#ping'],
+  law: {
+    statement: 'For every persisted capture restored while browser networking is available, the first health check must confirm Sure is reachable before the queue sends a POST.',
+    authority: 'README.md, Offline Behavior. Decision by Abdallatif Sulaiman (GitHub Abdallatif), 2026-12-07, applying that behavior on cold startup.',
+    limits: 'The first ping eventually returns a gateway outage and the next ping succeeds.',
+  },
+  histories: {
+    arbitrary: fc.record({ amounts: captures, status: fc.constantFrom(502, 503, 504) }),
+    runs: 8,
+    fixedSeeds: [1207],
+    states: ['gateway outage at startup'],
+    constructed: [{
+      name: 'a delayed startup ping returns 503',
+      enters: ['gateway outage at startup'],
+      build: () => ({ amounts: [7, 11], status: 503 }),
+    }],
+  },
+  model: ({ amounts }) => {
+    const waiting = { pending: amounts.length, writes: [] }
+    return { [checking]: waiting, [unreachable]: waiting, [delivered]: { pending: 0, writes: amounts.map(capture).map(posted) } }
+  },
+  driver: async ({ amounts, status }, observe) => {
+    await withApp(0, async (app) => {
+      await app.start(false)
+      for (const input of amounts.map(capture)) await app.submit(input)
+      await advance(2000)
+      await app.close()
+      await app.start(true, true)
+      observe(checking, app.snapshot())
+      await app.finishHealthCheck(status)
+      observe('reach', 'gateway outage at startup')
+      observe(unreachable, app.snapshot())
+      await app.reconnect()
+      await advance(2000)
+      observe(delivered, app.snapshot())
+    })
+  },
+  check: (_history, observations, expected) => compare(observations, expected, startupLaw),
+  calibrations: [{
+    name: 'sending one restored capture during the first check is rejected',
+    history: { constructed: 'a delayed startup ping returns 503' },
+    law: startupLaw,
+    corrupt: (trace, { amounts }) => trace.map((entry) => entry.checkpoint === checking
+      ? { ...entry, value: { pending: amounts.length, writes: [posted(capture(amounts[0], 0))] } }
+      : entry),
+  }],
 })
 
 oracleProperty({
