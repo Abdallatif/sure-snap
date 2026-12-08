@@ -18,7 +18,16 @@ const badgeVariants = cva(
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline",
+        offline: "border-border text-offline [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        unreachable: "border-border text-red-600 [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        queued: "border-border text-blue-600 [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
       },
+      size: {
+        xs: "text-2xs",
+        sm: "text-sm",
+        currency: "border-input px-1.5 py-0 text-2xs",
+      },
+      selected: { true: "border-primary dark:border-primary" },
     },
     defaultVariants: {
       variant: "default",
@@ -29,6 +38,8 @@ const badgeVariants = cva(
 function Badge({
   className,
   variant = "default",
+  size,
+  selected,
   asChild = false,
   ...props
 }: React.ComponentProps<"span"> &
@@ -39,10 +50,10 @@ function Badge({
     <Comp
       data-slot="badge"
       data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
+      className={cn(badgeVariants({ variant, size, selected }), className)}
       {...props}
     />
   )
 }
 
-export { Badge, badgeVariants }
+export { Badge }

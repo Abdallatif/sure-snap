@@ -29,8 +29,25 @@ const buttonVariants = cva(
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
+        "account-icon": "size-12 rounded-full p-0",
+        "account-tile": "h-auto min-h-13 gap-0.5 px-3 py-2",
+        "category-summary": "h-auto min-h-11 px-3 py-2",
+        "category-tile": "h-auto min-h-16.5 gap-1 px-2 py-2 text-xs",
+        "currency-option": "h-auto rounded-none px-3 py-2 font-normal",
+        "history-action": "h-6 rounded-md gap-1 px-2 text-2xs has-[>svg]:px-2.5",
+        submit: "h-10 min-h-12 rounded-md px-6 text-base has-[>svg]:px-4",
       },
+      selected: { true: "" },
+      dimmed: { true: "opacity-40" },
     },
+    compoundVariants: [
+      { size: "account-icon", selected: true, class: "border-primary bg-accent dark:border-primary" },
+      {
+        size: ["account-tile", "category-tile"],
+        selected: true,
+        class: "border-primary bg-accent text-accent-foreground dark:bg-accent dark:border-primary",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -42,6 +59,8 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  selected,
+  dimmed,
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> &
@@ -55,10 +74,10 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, selected, dimmed, className }))}
       {...props}
     />
   )
 }
 
-export { Button, buttonVariants }
+export { Button }

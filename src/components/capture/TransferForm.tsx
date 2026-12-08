@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
 import { sileo } from 'sileo'
 import { ArrowRight } from 'lucide-react'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 import { useAccounts } from '@/hooks/useAccounts'
 import { useCreateTransfer, PartialTransferError } from '@/hooks/useCreateTransfer'
 import { AccountsHeader } from './AccountsHeader'
@@ -27,29 +27,21 @@ export function TransferForm({ onToggleTransfer }: TransferFormProps) {
   )
   const [destinationAccountId, setDestinationAccountId] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
-  const [selectedCurrency, setSelectedCurrency] = useState('')
   const [destinationAmount, setDestinationAmount] = useState('')
   const [description, setDescription] = useState('')
 
-  // Pre-select lastUsedAccountId when accounts load
-  useEffect(() => {
-    if (!selectedAccountId && lastUsedAccountId && accounts.length > 0) {
-      const exists = accounts.some(
-        (a) => a.id === lastUsedAccountId && enabledAccountIds.includes(a.id),
-      )
-      if (exists) setSelectedAccountId(lastUsedAccountId)
-    }
-  }, [accounts, lastUsedAccountId, enabledAccountIds, selectedAccountId])
+  if (
+    !selectedAccountId &&
+    lastUsedAccountId &&
+    enabledAccountIds.includes(lastUsedAccountId) &&
+    accounts.some((account) => account.id === lastUsedAccountId)
+  ) {
+    setSelectedAccountId(lastUsedAccountId)
+  }
 
-  // Update currency when source account changes
   const sourceAccount = accounts.find((a) => a.id === selectedAccountId)
   const destAccount = accounts.find((a) => a.id === destinationAccountId)
-
-  useEffect(() => {
-    if (sourceAccount) {
-      setSelectedCurrency(sourceAccount.currency)
-    }
-  }, [sourceAccount])
+  const selectedCurrency = sourceAccount?.currency ?? ''
 
   const isCrossCurrency =
     sourceAccount && destAccount && sourceAccount.currency !== destAccount.currency
@@ -154,7 +146,7 @@ export function TransferForm({ onToggleTransfer }: TransferFormProps) {
                 currency={selectedCurrency}
                 currencies={[]}
                 onChangeAmount={setAmount}
-                onChangeCurrency={setSelectedCurrency}
+                onChangeCurrency={() => {}}
                 compact
               />
             </div>
@@ -185,7 +177,7 @@ export function TransferForm({ onToggleTransfer }: TransferFormProps) {
           currency={selectedCurrency}
           currencies={[]}
           onChangeAmount={setAmount}
-          onChangeCurrency={setSelectedCurrency}
+          onChangeCurrency={() => {}}
         />
       )}
 
@@ -197,8 +189,8 @@ export function TransferForm({ onToggleTransfer }: TransferFormProps) {
       )}
 
       <Button
-        size="lg"
-        className="min-h-12 w-full text-base"
+        size="submit"
+        className="w-full"
         disabled={!canSubmit || transfer.isPending}
         onClick={handleSubmit}
       >

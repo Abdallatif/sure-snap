@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getCategories } from '@/api/client'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 
 export function useCategories() {
   const { backendUrl, apiToken, isConfigured } = useSettings()

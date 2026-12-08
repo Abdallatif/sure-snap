@@ -3,7 +3,7 @@ import { type VariantProps } from "class-variance-authority"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { toggleVariants } from "@/components/ui/toggle"
+import { toggleVariants } from "@/components/ui/toggle-variants"
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
@@ -48,12 +48,13 @@ function ToggleGroup({
 
 function ToggleGroupItem({
   className,
+  compact = false,
   children,
   variant,
   size,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Item> &
-  VariantProps<typeof toggleVariants>) {
+  VariantProps<typeof toggleVariants> & { compact?: boolean }) {
   const context = React.useContext(ToggleGroupContext)
 
   return (
@@ -69,6 +70,7 @@ function ToggleGroupItem({
         }),
         "w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10",
         "data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-s-md data-[spacing=0]:last:rounded-e-md data-[spacing=0]:data-[variant=outline]:border-s-0 data-[spacing=0]:data-[variant=outline]:first:border-s data-[spacing=0]:data-[variant=outline]:data-[state=on]:border-s data-[spacing=0]:data-[variant=outline]:has-[+_[data-state=on]]:border-e-0",
+        compact && "text-xs",
         className
       )}
       {...props}

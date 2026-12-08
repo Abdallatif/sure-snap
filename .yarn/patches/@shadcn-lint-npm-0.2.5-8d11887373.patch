@@ -1,0 +1,25 @@
+diff --git a/dist/similar.js b/dist/similar.js
+index a88e5640141ff6513757d3168dbd91b4757d239a..ef3919fecb1ccbeb974612e42506328099310488 100644
+--- a/dist/similar.js
++++ b/dist/similar.js
+@@ -1,3 +1,4 @@
++import nodeModule from "node:module";
+ import * as fs from "node:fs";
+ import * as path from "node:path";
+ 
+@@ -1412,6 +1413,15 @@ function exportedStyle(pkgDir, exports, subpath) {
+ 	return null;
+ }
+ function packageDirectory(base, name) {
++	const issuer = path.join(base, "package.json");
++	const pnp = nodeModule.findPnpApi?.(issuer);
++	if (pnp) {
++		try {
++			return pnp.resolveToUnqualified(name, issuer);
++		} catch {
++			return null;
++		}
++	}
+ 	let dir = base;
+ 	for (let depth = 0; depth < 32; depth++) {
+ 		const candidate = path.join(dir, "node_modules", name);

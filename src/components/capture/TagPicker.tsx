@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import type { TagDetail } from '@/types'
 
@@ -22,19 +23,19 @@ export function TagPicker({ tags, selectedTagIds, onToggle }: TagPickerProps) {
             className={cn(
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors',
               selected
-                ? 'border-transparent text-white'
+                ? 'border-transparent bg-(--tag-color) text-white'
                 : 'border-border bg-background text-foreground hover:bg-accent',
             )}
             style={
-              selected ? { backgroundColor: tag.color } : undefined
+              selected ? { '--tag-color': tag.color } as CSSProperties : undefined
             }
           >
             <span
               className={cn(
                 'size-2 shrink-0 rounded-full',
-                selected && 'bg-white/40',
+                selected ? 'bg-white/40' : 'bg-(--tag-color)',
               )}
-              style={!selected ? { backgroundColor: tag.color } : undefined}
+              style={!selected ? { '--tag-color': tag.color } as CSSProperties : undefined}
             />
             {tag.name}
           </button>

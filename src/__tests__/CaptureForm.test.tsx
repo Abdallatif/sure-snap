@@ -321,6 +321,6 @@ describe('CaptureForm', () => {
 
     // After reset, the tag should not be visually selected (bg set)
     const urgentBtn = screen.getByText('Urgent').closest('button')!
-    expect(urgentBtn.style.backgroundColor).toBe('')
+    expect(urgentBtn.style.getPropertyValue('--tag-color')).toBe('')
   })
 })

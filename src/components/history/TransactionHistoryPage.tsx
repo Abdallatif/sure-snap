@@ -112,7 +112,7 @@ function AttemptDetail({ attempt, index }: { attempt: TransactionAttempt; index:
           #{index + 1} — {new Date(attempt.timestamp).toLocaleTimeString()}
         </span>
         {attempt.responseStatus && (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" size="xs">
             {attempt.responseStatus}
           </Badge>
         )}
@@ -123,36 +123,36 @@ function AttemptDetail({ attempt, index }: { attempt: TransactionAttempt; index:
       )}
 
       <div className="mt-2 flex flex-wrap gap-1">
-        <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" onClick={() => setShowRequest(!showRequest)}>
+        <Button variant="outline" size="history-action" onClick={() => setShowRequest(!showRequest)}>
           {t('history.request')}
         </Button>
         {attempt.responseBody != null && (
-          <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" onClick={() => setShowResponse(!showResponse)}>
+          <Button variant="outline" size="history-action" onClick={() => setShowResponse(!showResponse)}>
             {t('history.response')}
           </Button>
         )}
-        <Button variant="outline" size="sm" className="h-6 text-[10px] px-2 gap-1" onClick={() => copyJson(attempt.requestBody)}>
+        <Button variant="outline" size="history-action" onClick={() => copyJson(attempt.requestBody)}>
           <Copy className="size-3" /> {t('history.copyRequest')}
         </Button>
         {attempt.responseBody != null && (
-          <Button variant="outline" size="sm" className="h-6 text-[10px] px-2 gap-1" onClick={() => copyJson(attempt.responseBody)}>
+          <Button variant="outline" size="history-action" onClick={() => copyJson(attempt.responseBody)}>
             <Copy className="size-3" /> {t('history.copyResponse')}
           </Button>
         )}
         {attempt.status === 'error' && (
-          <Button variant="outline" size="sm" className="h-6 text-[10px] px-2 gap-1" onClick={handleResend}>
+          <Button variant="outline" size="history-action" onClick={handleResend}>
             <RotateCcw className="size-3" /> {t('history.resend')}
           </Button>
         )}
       </div>
 
       {showRequest && (
-        <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-[10px] leading-relaxed whitespace-pre-wrap break-all">
+        <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-2xs leading-relaxed whitespace-pre-wrap break-all">
           {JSON.stringify(attempt.requestBody, null, 2)}
         </pre>
       )}
       {showResponse && attempt.responseBody != null && (
-        <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-[10px] leading-relaxed whitespace-pre-wrap break-all">
+        <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-2xs leading-relaxed whitespace-pre-wrap break-all">
           {JSON.stringify(attempt.responseBody, null, 2)}
         </pre>
       )}
@@ -168,6 +168,6 @@ function StatusIcon({ status, size = 'md' }: { status: string; size?: 'sm' | 'md
     case 'error':
       return <CircleAlert className={`${cls} text-destructive`} />
     default:
-      return <Clock className={`${cls} text-amber-500`} />
+      return <Clock className={`${cls} text-pending`} />
   }
 }

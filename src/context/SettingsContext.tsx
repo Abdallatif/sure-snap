@@ -1,33 +1,6 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import i18n from '../i18n'
-
-export interface Settings {
-  backendUrl: string
-  apiToken: string
-  language: 'en' | 'ar'
-  enabledAccountIds: string[]
-  lastUsedAccountId: string | null
-  currencies: string[]
-  showTags: boolean
-  showNotes: boolean
-  sortCategoriesByUsage: boolean
-  transactionsPerPage: number
-  accountIconsView: boolean
-  accountIcons: Record<string, string>
-}
-
-interface SettingsContextValue extends Settings {
-  isConfigured: boolean
-  updateSettings: (patch: Partial<Settings>) => void
-}
+import { SettingsContext, type Settings, type SettingsContextValue } from './useSettings'
 
 const STORAGE_KEY = 'suresnap-settings'
 
@@ -67,8 +40,6 @@ function applyLanguage(lang: 'en' | 'ar') {
   document.documentElement.lang = lang
 }
 
-const SettingsContext = createContext<SettingsContextValue | null>(null)
-
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(loadSettings)
 
@@ -97,12 +68,4 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   )
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
-}
-
-export function useSettings(): SettingsContextValue {
-  const ctx = useContext(SettingsContext)
-  if (!ctx) {
-    throw new Error('useSettings must be used within a SettingsProvider')
-  }
-  return ctx
 }

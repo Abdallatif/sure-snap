@@ -5,7 +5,7 @@ import { Switch } from '../ui/switch'
 import { Button } from '../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { LucideIcon } from '../LucideIcon'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 import { useAccounts } from '@/hooks/useAccounts'
 import { getAccountIcon, ACCOUNT_ICON_OPTIONS } from '@/lib/accountIcons'
 
@@ -54,7 +54,7 @@ export function AccountsSettings() {
                       <LucideIcon name={iconName} className="size-4" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-56 p-2" align="start">
+                  <PopoverContent className="w-56" align="start" compact>
                     <div className="grid grid-cols-5 gap-1">
                       {ACCOUNT_ICON_OPTIONS.map((icon) => (
                         <Button

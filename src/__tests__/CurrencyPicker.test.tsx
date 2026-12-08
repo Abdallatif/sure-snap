@@ -26,8 +26,6 @@ describe('CurrencyPicker', () => {
       <CurrencyPicker selected={['USD', 'EUR']} onChange={onChange} />,
       { wrapper: createWrapper() },
     )
-    // Each currency has an X button next to it
-    const removeButtons = screen.getAllByRole('button')
     // Find the X button within the USD chip
     const usdChip = screen.getByText(/\$ USD/).closest('span')!
     const removeBtn = usdChip.querySelector('button')!

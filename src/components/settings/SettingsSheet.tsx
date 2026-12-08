@@ -9,7 +9,7 @@ import { AccountsSettings } from './AccountsSettings'
 import { ConnectionSettings } from './ConnectionSettings'
 import { CurrencyPicker } from './CurrencyPicker'
 import { LanguageSettings } from './LanguageSettings'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 
 interface SettingsSheetProps {
   onNavigate: (page: 'history') => void
@@ -95,7 +95,7 @@ export function SettingsSheet({ onNavigate }: SettingsSheetProps) {
       <section>
         <Button
           variant="outline"
-          className="w-full gap-2"
+          className="w-full"
           onClick={() => onNavigate('history')}
         >
           <History className="size-4" />

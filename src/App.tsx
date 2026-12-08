@@ -13,8 +13,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from './components/ui/sheet'
-import { useTheme } from './components/theme-provider'
-import { useSettings } from './context/SettingsContext'
+import { useTheme } from './components/use-theme'
+import { useSettings } from './context/useSettings'
 
 type Page = 'home' | 'history'
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { SettingsProvider, useSettings } from '../context/SettingsContext'
+import { SettingsProvider } from '../context/SettingsContext'
+import { useSettings } from '../context/useSettings'
 import { createTestI18n } from './helpers'
 import { I18nextProvider } from 'react-i18next'
 import type { ReactNode } from 'react'

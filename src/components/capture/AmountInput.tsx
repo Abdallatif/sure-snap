@@ -69,7 +69,8 @@ export function AmountInput({
             <ToggleGroupItem
               key={code}
               value={code}
-              className="min-h-9 px-3 text-xs"
+              compact
+              className="min-h-9"
             >
               {code}
             </ToggleGroupItem>

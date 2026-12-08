@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
 import { LucideIcon } from '../LucideIcon'
-import { cn } from '@/lib/utils'
 import type { CategoryDetail } from '@/types'
 
 interface CategoryPickerProps {
@@ -16,11 +15,13 @@ export function CategoryPicker({
   selectedCategoryId,
   onSelect,
 }: CategoryPickerProps) {
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(!selectedCategoryId)
+  const [previousCategoryId, setPreviousCategoryId] = useState(selectedCategoryId)
 
-  useEffect(() => {
+  if (previousCategoryId !== selectedCategoryId) {
+    setPreviousCategoryId(selectedCategoryId)
     if (selectedCategoryId) setExpanded(false)
-  }, [selectedCategoryId])
+  }
 
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId)
 
@@ -29,11 +30,16 @@ export function CategoryPicker({
       <Button
         variant="outline"
         onClick={() => setExpanded(true)}
-        className="flex h-auto min-h-11 w-full justify-start px-3 py-2"
+        size="category-summary"
+        className="flex w-full justify-start"
       >
-        <Badge variant="secondary" className="text-sm">
+        <Badge variant="secondary" size="sm">
           {selectedCategory?.icon && (
-            <LucideIcon name={selectedCategory.icon} className="me-1 size-4" style={{ color: selectedCategory.color }} />
+            <LucideIcon
+              name={selectedCategory.icon}
+              className="me-1 size-4 text-(color:--category-color)"
+              style={{ '--category-color': selectedCategory.color } as CSSProperties}
+            />
           )}
           {selectedCategory?.name}
         </Badge>
@@ -51,13 +57,17 @@ export function CategoryPicker({
             onSelect(category.id, category.name)
             setExpanded(false)
           }}
-          className={cn(
-            'flex h-auto min-h-16.5 flex-col items-center gap-1 px-2 py-2 text-xs',
-            category.id === selectedCategoryId &&
-              'border-primary bg-accent text-accent-foreground dark:bg-accent dark:border-primary',
-          )}
+          size="category-tile"
+          selected={category.id === selectedCategoryId}
+          className="flex flex-col items-center"
         >
-          {category.icon && <LucideIcon name={category.icon} className="size-7" style={{ color: category.color }} />}
+          {category.icon && (
+            <LucideIcon
+              name={category.icon}
+              className="size-7 text-(color:--category-color)"
+              style={{ '--category-color': category.color } as CSSProperties}
+            />
+          )}
           <span className="w-full text-center line-clamp-1">{category.name}</span>
         </Button>
       ))}

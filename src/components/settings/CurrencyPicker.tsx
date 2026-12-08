@@ -40,7 +40,8 @@ export function CurrencyPicker({ selected, onChange }: CurrencyPickerProps) {
               <Button
                 key={c.code}
                 variant="ghost"
-                className="flex h-auto w-full justify-start gap-2 rounded-none px-3 py-2 text-sm font-normal"
+                size="currency-option"
+                className="flex w-full justify-start"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   onChange([...selected, c.code])

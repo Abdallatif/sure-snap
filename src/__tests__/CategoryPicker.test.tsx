@@ -58,7 +58,7 @@ describe('CategoryPicker', () => {
 
   // F3-AC2: collapsed shows selected category name
   it('shows selected category as a badge when collapsed', () => {
-    const { container } = render(
+    render(
       <CategoryPicker
         categories={categories}
         selectedCategoryId="c1"
@@ -66,13 +66,8 @@ describe('CategoryPicker', () => {
       />,
       { wrapper: createWrapper() },
     )
-    // CategoryPicker starts expanded=true, but after a selection + rerender with selectedCategoryId
-    // it won't auto-collapse. The collapse happens internally on click.
-    // Let's test the collapsed view by triggering a selection.
-    // Actually the component uses internal state, so we need to click to collapse.
-    // useEffect collapses the picker when selectedCategoryId is set,
-    // so the collapsed badge view is rendered instead of the grid.
     expect(screen.getByText('Food')).toBeInTheDocument()
+    expect(screen.queryByText('Transport')).not.toBeInTheDocument()
   })
 
   // F3-AC3: tapping collapsed chip re-expands

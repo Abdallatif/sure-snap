@@ -2,7 +2,7 @@ import { useMutationState } from '@tanstack/react-query'
 import { Loader2, Moon, ServerOff, Settings, Sun, SunMoon, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useConnectionStatus } from '../../hooks/useOnlineStatus'
-import { useTheme } from '../theme-provider'
+import { useTheme } from '../use-theme'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 
@@ -34,19 +34,19 @@ export function Header({ onOpenSettings }: HeaderProps) {
       <div className="flex items-center gap-2">
         <h1 className="text-lg font-semibold whitespace-nowrap">Sure Snap</h1>
         {status === 'offline' && (
-          <Badge variant="outline" className="gap-1 text-xs text-amber-600">
+          <Badge variant="offline">
             <WifiOff className="size-3" />
             {t('common.offline')}
           </Badge>
         )}
         {status === 'server-unreachable' && (
-          <Badge variant="outline" className="gap-1 text-xs text-red-600">
+          <Badge variant="unreachable">
             <ServerOff className="size-3" />
             {t('common.serverUnreachable')}
           </Badge>
         )}
         {allPaused && (
-          <Badge variant="outline" className="gap-1 text-xs text-blue-600">
+          <Badge variant="queued">
             <Loader2 className="size-3 animate-spin" />
             {pendingCount}
           </Badge>

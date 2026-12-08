@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
 import { LucideIcon } from '../LucideIcon'
-import { cn } from '@/lib/utils'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 import { getAccountIcon } from '@/lib/accountIcons'
 import type { AccountDetail } from '@/types'
 
@@ -49,17 +48,21 @@ export function AccountSelector({
               variant="outline"
               disabled={isDisabled}
               onClick={() => onSelect(account.id)}
-              className={cn(
-                'relative size-12 shrink-0 rounded-full p-0',
-                isSelected && 'border-primary bg-accent dark:border-primary',
-                isDisabled && 'opacity-40',
-              )}
+              size="account-icon"
+              selected={isSelected}
+              dimmed={isDisabled}
+              className="relative"
             >
               <LucideIcon
                 name={getAccountIcon(account, accountIcons)}
                 className="size-6"
               />
-              <Badge variant="secondary" className={cn("absolute -bottom-1.5 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 border-input text-[10px] px-1.5 py-0", isSelected && "border-primary dark:border-primary")}>
+              <Badge
+                variant="secondary"
+                size="currency"
+                selected={isSelected}
+                className="absolute -bottom-1.5 start-1/2 -translate-x-1/2 rtl:translate-x-1/2"
+              >
                 {account.currency}
               </Badge>
             </Button>
@@ -79,12 +82,10 @@ export function AccountSelector({
           variant="outline"
           disabled={isDisabled}
           onClick={() => onSelect(account.id)}
-          className={cn(
-            'flex h-auto min-h-13 flex-col items-center justify-center gap-0.5 px-3 py-2',
-            account.id === selectedAccountId &&
-              'border-primary bg-accent text-accent-foreground dark:bg-accent dark:border-primary',
-            isDisabled && 'opacity-40',
-          )}
+          size="account-tile"
+          selected={account.id === selectedAccountId}
+          dimmed={isDisabled}
+          className="flex flex-col items-center justify-center"
         >
           <span className="text-sm font-medium">{account.name}</span>
           <span className="text-xs text-muted-foreground">

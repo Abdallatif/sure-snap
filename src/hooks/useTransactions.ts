@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getTransactions } from '@/api/client'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 
 export function useTransactions() {
   const { backendUrl, apiToken, isConfigured, transactionsPerPage } = useSettings()

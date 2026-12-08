@@ -4,7 +4,7 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 import { getAccounts } from '@/api/client'
 
 export function ConnectionSettings() {
@@ -61,7 +61,8 @@ export function ConnectionSettings() {
               updateSettings({ apiToken: e.target.value })
               setTestResult(null)
             }}
-            className={`pe-16${showToken ? '' : ' token-masked'}`}
+            trailingAction
+            className={showToken ? '' : 'token-masked'}
           />
           <Button
             type="button"

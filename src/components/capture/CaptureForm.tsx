@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
 import { sileo } from 'sileo'
-import { useSettings } from '@/context/SettingsContext'
+import { useSettings } from '@/context/useSettings'
 import { useAccounts } from '@/hooks/useAccounts'
 import { useCategories } from '@/hooks/useCategories'
 import { useTransactions } from '@/hooks/useTransactions'
@@ -236,8 +236,8 @@ export function CaptureForm({ onToggleTransfer }: CaptureFormProps) {
       )}
 
       <Button
-        size="lg"
-        className="min-h-12 w-full text-base"
+        size="submit"
+        className="w-full"
         disabled={!canSubmit || (createTransaction.isPending && !createTransaction.isPaused)}
         onClick={handleSubmit}
       >

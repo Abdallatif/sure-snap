@@ -37,19 +37,20 @@ describe('TagPicker', () => {
 
   // F9-AC4: multiple tags can be selected
   it('shows multiple tags as selected', () => {
-    const { container } = render(
+    render(
       <TagPicker tags={tags} selectedTagIds={['t1', 't3']} onToggle={() => {}} />,
       { wrapper: createWrapper() },
     )
-    // Selected tags have backgroundColor style set
     const urgentBtn = screen.getByText('Urgent').closest('button')!
     const businessBtn = screen.getByText('Business').closest('button')!
-    expect(urgentBtn.style.backgroundColor).toBe('rgb(255, 0, 0)')
-    expect(businessBtn.style.backgroundColor).toBe('rgb(0, 0, 255)')
+    expect(urgentBtn).toHaveClass('bg-(--tag-color)')
+    expect(businessBtn).toHaveClass('bg-(--tag-color)')
+    expect(urgentBtn.style.getPropertyValue('--tag-color')).toBe('#ff0000')
+    expect(businessBtn.style.getPropertyValue('--tag-color')).toBe('#0000ff')
 
-    // Personal should not have background set
     const personalBtn = screen.getByText('Personal').closest('button')!
-    expect(personalBtn.style.backgroundColor).toBe('')
+    expect(personalBtn).not.toHaveClass('bg-(--tag-color)')
+    expect(personalBtn.style.getPropertyValue('--tag-color')).toBe('')
   })
 
   // F9-AC8: hidden when no tags

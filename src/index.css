@@ -173,6 +173,8 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-offline: var(--color-amber-600);
+  --color-pending: var(--color-amber-500);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -333,6 +335,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --text-2xs: 10px;
 
   /* Shadows — matching Sure */
   --shadow-xs: 0px 1px 2px 0px rgb(11 11 11 / 6%);
